@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+mcp
+google-adk
+requests
+python-dotenv
+google-generativeai

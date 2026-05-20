@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Dev Card Generator</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Scripts -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        github: {
+                            dark: '#0d1117',
+                            border: '#30363d',
+                            text: '#c9d1d9',
+                            muted: '#8b949e',
+                            accent: '#58a6ff'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0d1117;
+            color: #c9d1d9;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .skeleton {
+            background: linear-gradient(90deg, #161b22 25%, #21262d 50%, #161b22 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            0% {
+                background-position: 200% 0;
+            }
+
+            100% {
+                background-position: -200% 0;
+            }
+        }
+
+        iframe {
+            border: none;
+            width: 100%;
+            height: 500px;
+            border-radius: 1rem;
+            background: #0d1117;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col items-center justify-start pt-20 px-4">
+    <div id="root" class="w-full max-w-[600px]">
+        <div class="text-center p-10 text-github-muted">Loading Application...</div>
+    </div>
+
+    <script type="text/babel">
+        // Use environment variable BACKEND_URL, substituted during container startup, or fallback to localhost
+        const BACKEND_URL = '$BACKEND_URL' === ('$' + 'BACKEND_URL') ? 'http://127.0.0.1:8080' : '$BACKEND_URL';
+
+        const { useState } = React;
+
+        function App() {
+            const [username, setUsername] = useState('');
+            const [loading, setLoading] = useState(false);
+            const [result, setResult] = useState(null);
+            const [error, setError] = useState(null);
+            const [copied, setCopied] = useState(false);
+
+            const generateCard = async (e) => {
+                if (e) e.preventDefault();
+                if (!username.trim()) return;
+
+                console.log("Generating card for:", username);
+                setLoading(true);
+                setError(null);
+                setResult(null);
+
+                try {
+                    const response = await fetch(`${BACKEND_URL}/generate`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username })
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.detail || data.error || 'Failed to generate card');
+                    }
+
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+
+                    console.log("Generation Success:", data);
+                    setResult(data);
+                } catch (err) {
+                    console.error("Frontend Error:", err);
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const copyUrl = () => {
+                if (!result || !result.card_url) {
+                    console.error("Result missing card_url", result);
+                    return;
+                }
+                const fullUrl = `${BACKEND_URL}${result.card_url}`;
+
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(fullUrl).then(() => {
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 2000);
+                    }).catch(err => {
+                        console.error("Clipboard Error:", err);
+                        alert("URL: " + fullUrl);
+                    });
+                } else {
+                    alert("URL: " + fullUrl);
+                }
+            };
+
+            return (
+                <div className="space-y-8 fade-in">
+                    {/* Header */}
+                    <div className="text-center space-y-2">
+                        <h1 className="text-4xl font-extrabold text-white tracking-tight">
+                            GitHub Dev Card <span className="text-github-accent">Generator</span>
+                        </h1>
+                        <p className="text-github-muted text-lg">
+                            Enter any public GitHub username.
+                        </p>
+                    </div>
+
+                    {/* Input Area */}
+                    <form onSubmit={generateCard} className="flex gap-2">
+                        <input
+                            type="text"
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value)}
+                            placeholder="e.g. torvalds"
+                            className="flex-1 bg-github-dark border border-github-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-github-accent transition-colors"
+                        />
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="bg-github-accent text-white font-bold px-6 py-3 rounded-lg hover:bg-opacity-90 disabled:opacity-50 transition-all shadow-lg active:scale-95"
+                        >
+                            {loading ? 'Generating...' : 'Generate Card'}
+                        </button>
+                    </form>
+
+                    {/* Error State */}
+                    {error && (
+                        <div className="bg-red-900/20 border border-red-500/50 text-red-200 p-4 rounded-lg text-sm text-center fade-in">
+                            ⚠️ {error}
+                        </div>
+                    )}
+
+                    {/* Loading State */}
+                    {loading && (
+                        <div className="space-y-4">
+                            <div className="skeleton w-full h-[450px] rounded-2xl border border-github-border"></div>
+                        </div>
+                    )}
+
+                    {/* Result Area */}
+                    {result && !loading && (
+                        <div className="space-y-4 fade-in">
+                            <div className="relative border-2 border-github-border rounded-2xl overflow-hidden">
+                                <iframe
+                                    src={`${BACKEND_URL}${result.card_url}?t=${Date.now()}`}
+                                    title="Dev Card"
+                                />
+                            </div>
+
+                            <div className="flex justify-between items-center px-2">
+                                <p className="text-xs text-github-muted italic">
+                                    Card generated for @{result.username}
+                                </p>
+                                <button
+                                    onClick={copyUrl}
+                                    className="flex items-center gap-2 text-sm text-github-accent hover:underline"
+                                >
+                                    {copied ? '✅ URL Copied!' : '🔗 Copy URL'}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    <footer className="pt-12 text-center text-github-muted text-xs">
+                        Powered by Google ADK + Gemini 2.5 Flash + MCP
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>

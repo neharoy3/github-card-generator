@@ -1,0 +1,13 @@
+.gcloudignore
+.git
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+mcp_debug.log
+static/cards/*
+test_direct.py
+test_mcp.py
